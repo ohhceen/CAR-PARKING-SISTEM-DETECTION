@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Parking Detection — YOLOv8</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: #F8FAFC;
+      color: #0F172A
+    }
+
+    /* Layout: header + dua kolom */
+    #wrap {
+      display: grid;
+      grid-template-rows: 54px 1fr;
+      height: 100vh;
+      gap: 0
+    }
+
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: #fff;
+      border-bottom: 1px solid #E2E8F0;
+    }
+
+    #main {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 16px;
+      padding: 16px;
+      overflow: hidden
+    }
+
+    /* Topbar */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #2563EB;
+      color: #fff;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .brand-name {
+      font-size: 0.92rem;
+      font-weight: 700
+    }
+
+    .brand-sub {
+      font-size: 0.62rem;
+      color: #64748B
+    }
+
+    /* Server status chip */
+    #srv {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 50px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #64748B;
+      transition: .3s
+    }
+
+    #srv .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94A3B8
+    }
+
+    #srv.on {
+      border-color: #BBF7D0;
+      background: #F0FDF4;
+      color: #16A34A
+    }
+
+    #srv.on .dot {
+      background: #16A34A;
+      animation: pulse 1.5s ease-in-out infinite
+    }
+
+    #srv.err {
+      border-color: #FECACA;
+      background: #FEF2F2;
+      color: #DC2626
+    }
+
+    #srv.err .dot {
+      background: #DC2626
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .4
+      }
+    }
+
+    /* ── LEFT panel ── */
+    .left {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 14px
+    }
+
+    .card-title {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: #94A3B8;
+      margin-bottom: 10px
+    }
+
+    /* Tab switch */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px
+    }
+
+    .tab {
+      padding: 8px;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 8px;
+      background: transparent;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #64748B;
+      cursor: pointer;
+      transition: .2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px
+    }
+
+    .tab .ico {
+      font-size: 1rem
+    }
+
+    .tab:hover {
+      border-color: #2563EB;
+      color: #2563EB;
+      background: #EFF6FF
+    }
+
+    .tab.active {
+      border-color: #2563EB;
+      color: #2563EB;
+      background: #EFF6FF
+    }
+
+    /* Drop zone */
+    .drop {
+      position: relative;
+      border: 2px dashed #CBD5E1;
+      border-radius: 8px;
+      padding: 20px 10px;
+      text-align: center;
+      cursor: pointer;
+      background: #F8FAFC;
+      transition: .2s
+    }
+
+    .drop:hover,
+    .drop.over {
+      border-color: #2563EB;
+      background: #EFF6FF
+    }
+
+    .drop input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%
+    }
+
+    .drop .di {
+      font-size: 1.6rem;
+      margin-bottom: 5px
+    }
+
+    .drop .dt {
+      font-size: 0.71rem;
+      color: #64748B;
+      line-height: 1.5
+    }
+
+    .drop .dt b {
+      color: #2563EB
+    }
+
+    /* thumb preview */
+    #thumb {
+      display: none;
+      width: 100%;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 6px;
+      margin-top: 8px;
+      border: 1px solid #E2E8F0
+    }
+
+    /* Camera */
+    .cam-sel {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      outline: none;
+      background: #F8FAFC;
+      color: #0F172A;
+      cursor: pointer
+    }
+
+    /* Threshold */
+    .thr-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px
+    }
+
+    .thr-name {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #334155
+    }
+
+    .thr-num {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #2563EB
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+      background: #E2E8F0;
+      margin-bottom: 12px
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #2563EB;
+      box-shadow: 0 0 0 3px #BFDBFE;
+      cursor: pointer
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px
+    }
+
+    .btn-blue {
+      background: #2563EB;
+      color: #fff;
+      box-shadow: 0 2px 8px #2563EB44
+    }
+
+    .btn-blue:hover {
+      background: #1D4ED8;
+      transform: translateY(-1px)
+    }
+
+    .btn-blue:active {
+      transform: none
+    }
+
+    .btn-blue:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none
+    }
+
+    .btn-outline {
+      background: #fff;
+      border: 1.5px solid #E2E8F0;
+      color: #64748B
+    }
+
+    .btn-outline:hover {
+      border-color: #2563EB;
+      color: #2563EB;
+      background: #EFF6FF
+    }
+
+    /* Count */
+    .count-card {
+      background: linear-gradient(135deg, #2563EB, #3B82F6);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 4px 16px #2563EB33
+    }
+
+    .count-lbl {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(255, 255, 255, .75)
+    }
+
+    .count-big {
+      font-size: 3rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1;
+      transition: all .3s cubic-bezier(.34, 1.56, .64, 1)
+    }
+
+    .count-sub {
+      font-size: 0.65rem;
+      color: rgba(255, 255, 255, .65);
+      margin-top: 2px
+    }
+
+    /* ── RIGHT: canvas area ── */
+    .right {
+      position: relative;
+      background: #1E293B;
+      border-radius: 12px;
+      border: 1px solid #E2E8F0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      padding: 30px
+    }
+
+    .placeholder .pi {
+      font-size: 3rem;
+      opacity: .4
+    }
+
+    .placeholder h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #94A3B8
+    }
+
+    .placeholder p {
+      font-size: 0.72rem;
+      color: #475569;
+      line-height: 1.6;
+      max-width: 220px
+    }
+
+    video,
+    #imgEl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none
+    }
+
+    #cvs {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none
+    }
+
+    /* Live badge */
+    #liveBadge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 50px;
+      background: rgba(220, 38, 38, .9);
+      color: #fff;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 1px
+    }
+
+    .ldot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fff;
+      animation: pulse 1s ease-in-out infinite
+    }
+
+    /* inference time */
+    #ms {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: none;
+      padding: 3px 9px;
+      border-radius: 50px;
+      background: rgba(255, 255, 255, .12);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, .15);
+      color: #CBD5E1;
+      font-size: 0.62rem;
+      font-weight: 600
+    }
+
+    /* cam toolbar */
+    #camBar {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 7px;
+      align-items: center;
+      padding: 7px 14px;
+      border-radius: 50px;
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, .12)
+    }
+
+    .cb {
+      padding: 5px 14px;
+      border-radius: 50px;
+      border: 1.5px solid rgba(255, 255, 255, .2);
+      background: transparent;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .2s
+    }
+
+    .cb:hover {
+      background: rgba(255, 255, 255, .12)
+    }
+
+    .cb.cap {
+      background: #2563EB;
+      border-color: #2563EB
+    }
+
+    .cb.cap:hover {
+      background: #1D4ED8
+    }
+
+    .cb.stp {
+      border-color: #FCA5A5;
+      color: #FCA5A5
+    }
+
+    .cb.stp:hover {
+      background: rgba(220, 38, 38, .15)
+    }
+
+    /* spinner */
+    #spin {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, .65);
+      backdrop-filter: blur(4px);
+      border-radius: 12px;
+      z-index: 10;
+      flex-direction: column;
+      gap: 10px
+    }
+
+    .ring {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .1);
+      border-top-color: #3B82F6;
+      animation: spin .7s linear infinite
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    #spin p {
+      font-size: 0.72rem;
+      color: #94A3B8
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 999;
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #fff;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .1);
+      font-size: 0.77rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      animation: tin .3s cubic-bezier(.34, 1.56, .64, 1), tout .25s ease 2.75s forwards;
+      max-width: 280px
+    }
+
+    @keyframes tin {
+      from {
+        opacity: 0;
+        transform: translateY(10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    @keyframes tout {
+      to {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="wrap">
+
+    <!-- TOP BAR -->
+    <div id="topbar">
+      <div class="brand">
+        <div class="brand-icon">🅿️</div>
+        <div>
+          <div class="brand-name">Car Parking Detection</div>
+          <div class="brand-sub">YOLOv8 · Deteksi Kendaraan Parkir</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button onclick="showUrlModal()" style="padding:5px 10px;border-radius:6px;border:1.5px solid #E2E8F0;background:#F8FAFC;color:#64748B;font-family:'Inter',sans-serif;font-size:0.7rem;font-weight:600;cursor:pointer" title="Ganti URL Backend">⚙️ Backend URL</button>
+        <div id="srv">
+          <span class="dot"></span>
+          <span id="srvTxt">Menghubungi server...</span>
+        </div>
+      </div>
+
+      <!-- URL Modal -->
+      <div id="urlModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1000;align-items:center;justify-content:center">
+        <div style="background:#fff;border-radius:14px;padding:24px;width:420px;box-shadow:0 20px 60px rgba(0,0,0,.2)">
+          <div style="font-size:0.9rem;font-weight:700;margin-bottom:4px">⚙️ Konfigurasi Backend URL</div>
+          <div style="font-size:0.72rem;color:#64748B;margin-bottom:14px">Masukkan URL server backend (Railway/lokal)</div>
+          <input id="urlInput" type="text" placeholder="https://your-app.railway.app"
+            style="width:100%;padding:9px 12px;border:1.5px solid #E2E8F0;border-radius:8px;font-family:'Inter',sans-serif;font-size:0.8rem;outline:none;margin-bottom:10px" />
+          <div style="font-size:0.68rem;color:#94A3B8;margin-bottom:14px">Contoh: <code>https://nama-app.railway.app</code> atau <code>http://localhost:5000</code></div>
+          <div style="display:flex;gap:8px">
+            <button onclick="saveUrl()" style="flex:1;padding:9px;border-radius:8px;border:none;background:#2563EB;color:#fff;font-family:'Inter',sans-serif;font-size:0.8rem;font-weight:600;cursor:pointer">💾 Simpan & Hubungkan</button>
+            <button onclick="closeModal()" style="padding:9px 14px;border-radius:8px;border:1.5px solid #E2E8F0;background:#fff;color:#64748B;font-family:'Inter',sans-serif;font-size:0.8rem;font-weight:600;cursor:pointer">Batal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN -->
+    <div id="main">
+
+      <!-- LEFT -->
+      <div class="left">
+
+        <!-- Input mode -->
+        <div class="card">
+          <div class="card-title">Input</div>
+          <div class="tabs">
+            <button class="tab active" id="tFile" onclick="mode('file')">
+              <span class="ico">🖼️</span>Gambar
+            </button>
+            <button class="tab" id="tCam" onclick="mode('cam')">
+              <span class="ico">📷</span>Kamera
+            </button>
+          </div>
+        </div>
+
+        <!-- File section -->
+        <div class="card" id="sFile">
+          <div class="card-title">Upload Gambar</div>
+          <div class="drop" id="drop">
+            <input type="file" id="fInput" accept="image/*" />
+            <div class="di">📂</div>
+            <div class="dt"><b>Klik atau seret gambar ke sini</b><br>JPG · PNG · WEBP</div>
+          </div>
+          <img id="thumb" alt="preview" />
+        </div>
+
+        <!-- Camera section -->
+        <div class="card" id="sCam" style="display:none">
+          <div class="card-title">Kamera</div>
+          <select class="cam-sel" id="camSel">
+            <option value="">— Pilih kamera —</option>
+          </select>
+          <div style="margin-top:8px">
+            <button class="btn btn-outline" id="camBtn" onclick="toggleCam()">▶ Nyalakan Kamera</button>
+          </div>g
+        </div>
+
+        <!-- Threshold -->
+        <div class="card">
+          <div class="card-title">Threshold</div>
+          <div class="thr-row">
+            <span class="thr-name">Confidence</span>
+            <span class="thr-num" id="cVal">0.25</span>
+          </div>
+          <input type="range" id="cSlider" min="0.05" max="0.95" step="0.01" value="0.25"
+            oninput="setThr('c',this.value)" />
+
+          <div class="thr-row">
+            <span class="thr-name">IoU (NMS)</span>
+            <span class="thr-num" id="iVal">0.45</span>
+          </div>
+          <input type="range" id="iSlider" min="0.10" max="0.90" step="0.01" value="0.45"
+            oninput="setThr('i',this.value)" />
+        </div>
+
+        <!-- Count -->
+        <div class="count-card">
+          <div class="count-lbl">🚗 Kendaraan Terdeteksi</div>
+          <div class="count-big" id="cnt">0</div>
+          <div class="count-sub">dalam frame</div>
+        </div>
+
+        <!-- Detect button -->
+        <button class="btn btn-blue" id="detBtn" onclick="detect()" disabled>🔍 Mulai Deteksi</button>
+
+      </div>
+
+      <!-- RIGHT: canvas -->
+      <div class="right" id="rPanel">
+        <div class="placeholder" id="ph">
+          <div class="pi">🚗</div>
+          <h2>Belum ada gambar</h2>
+          <p>Upload foto parkiran atau nyalakan kamera untuk memulai deteksi.</p>
+        </div>
+
+        <video id="vidEl" autoplay playsinline muted></video>
+        <img id="imgEl" alt="" />
+        <canvas id="cvs"></canvas>
+
+        <div id="liveBadge">
+          <div class="ldot"></div>LIVE
+        </div>
+        <div id="ms">— ms</div>
+
+        <div id="camBar">
+          <button class="cb cap" onclick="capture()">📸 Capture &amp; Deteksi</button>
+          <button class="cb stp" onclick="stopCam()">✕ Stop</button>
+        </div>
+
+        <div id="spin">
+          <div class="ring"></div>
+          <p>Memproses...</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // Baca URL dari localStorage, default localhost
+    let API = localStorage.getItem('backendUrl') || 'http://localhost:5000';
+    let conf = 0.25, iou = 0.45;
+    let curMode = 'file';
+    let camStream = null, camOn = false;
+    let imgB64 = null;
+    let srvReady = false;
+
+    /* ── URL Modal ── */
+    function showUrlModal() {
+      document.getElementById('urlInput').value = API;
+      document.getElementById('urlModal').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('urlModal').style.display = 'none';
+    }
+    function saveUrl() {
+      const v = document.getElementById('urlInput').value.trim().replace(/\/$/, '');
+      if (!v) return;
+      API = v;
+      localStorage.setItem('backendUrl', v);
+      closeModal();
+      ping();
+    }
+    document.getElementById('urlModal').addEventListener('click', e => {
+      if (e.target === document.getElementById('urlModal')) closeModal();
+    });
+
+    /* ── Server ping ── */
+    async function ping() {
+      setSrv('Menghubungi…', '');
+      try {
+        const r = await fetch(API + '/ping', { signal: AbortSignal.timeout(5000) });
+        const d = await r.json();
+        if (d.ok) {
+          srvReady = true;
+          setSrv('✅ ' + d.model, 'on');
+          updBtn();
+        } else throw new Error();
+      } catch {
+        srvReady = false;
+        setSrv('❌ Tidak terhubung', 'err');
+        updBtn();
+      }
+    }
+
+    function setSrv(txt, cls) {
+      const el = document.getElementById('srv');
+      el.className = cls;
+      el.querySelector('#srvTxt').textContent = txt;
+    }
+
+    /* ── Mode switch ── */
+    function mode(m) {
+      curMode = m;
+      document.getElementById('tFile').classList.toggle('active', m === 'file');
+      document.getElementById('tCam').classList.toggle('active', m === 'cam');
+      document.getElementById('sFile').style.display = m === 'file' ? '' : 'none';
+      document.getElementById('sCam').style.display = m === 'cam' ? '' : 'none';
+      if (m === 'cam') loadCams(); else stopCam();
+      updBtn();
+    }
+
+    /* ── File upload ── */
+    const fInput = document.getElementById('fInput');
+    const drop = document.getElementById('drop');
+    const imgEl = document.getElementById('imgEl');
+    const thumb = document.getElementById('thumb');
+
+    fInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); drop.classList.remove('over');
+      if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+
+    function loadFile(f) {
+      if (!f.type.startsWith('image/')) return toast('File harus berupa gambar!', '❌');
+      const url = URL.createObjectURL(f);
+      imgEl.src = url; imgEl.style.display = 'block';
+      thumb.src = url; thumb.style.display = 'block';
+      document.getElementById('vidEl').style.display = 'none';
+      document.getElementById('ph').style.display = 'none';
+      clearCvs();
+
+      const rd = new FileReader();
+      rd.onload = e => { imgB64 = e.target.result; updBtn(); };
+      rd.readAsDataURL(f);
+
+      toast('Gambar dimuat: ' + f.name, '✅');
+    }
+
+    /* ── Camera ── */
+    async function loadCams() {
+      try {
+        await navigator.mediaDevices.getUserMedia({ video: true });
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const sel = document.getElementById('camSel');
+        sel.innerHTML = '<option value="">— Pilih kamera —</option>';
+        devs.filter(d => d.kind === 'videoinput').forEach((d, i) => {
+          const o = document.createElement('option');
+          o.value = d.deviceId; o.textContent = d.label || `Kamera ${i + 1}`;
+          sel.appendChild(o);
+        });
+        if (sel.options.length > 1) sel.selectedIndex = 1;
+      } catch { toast('Akses kamera ditolak!', '❌'); }
+    }
+
+    async function toggleCam() { camOn ? stopCam() : startCam(); }
+
+    async function startCam() {
+      const did = document.getElementById('camSel').value;
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: did ? { deviceId: { exact: did }, width: 1280, height: 720 } : { width: 1280, height: 720 }
+        });
+        const vid = document.getElementById('vidEl');
+        vid.srcObject = camStream; vid.style.display = 'block';
+        imgEl.style.display = 'none';
+        thumb.style.display = 'none';
+        document.getElementById('ph').style.display = 'none';
+        document.getElementById('liveBadge').style.display = 'flex';
+        document.getElementById('camBar').style.display = 'flex';
+        document.getElementById('camBtn').textContent = '■ Matikan';
+        camOn = true; updBtn();
+        toast('Kamera aktif!', '✅');
+      } catch (e) { toast('Gagal buka kamera: ' + e.message, '❌'); }
+    }
+
+    function stopCam() {
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+      const vid = document.getElementById('vidEl');
+      vid.srcObject = null; vid.style.display = 'none';
+      document.getElementById('liveBadge').style.display = 'none';
+      document.getElementById('camBar').style.display = 'none';
+      document.getElementById('camBtn').textContent = '▶ Nyalakan Kamera';
+      camOn = false; clearCvs(); updBtn();
+    }
+
+    function capture() { detect(); }
+
+    /* ── Threshold ── */
+    function setThr(t, v) {
+      if (t === 'c') { conf = parseFloat(v); document.getElementById('cVal').textContent = parseFloat(v).toFixed(2); }
+      else { iou = parseFloat(v); document.getElementById('iVal').textContent = parseFloat(v).toFixed(2); }
+    }
+
+    /* ── Detect ── */
+    async function detect() {
+      if (!srvReady) return toast('Server tidak aktif!', '❌');
+
+      const vid = document.getElementById('vidEl');
+      const useVid = camOn && vid.readyState >= 2;
+
+      if (!useVid && !imgB64) return toast('Upload gambar dulu!', '❌');
+
+      setSpinner(true);
+      const t0 = performance.now();
+
+      try {
+        let b64;
+        if (useVid) {
+          // ambil frame dari video
+          const c = document.createElement('canvas');
+          c.width = vid.videoWidth; c.height = vid.videoHeight;
+          c.getContext('2d').drawImage(vid, 0, 0);
+          b64 = c.toDataURL('image/jpeg', 0.9);
+        } else {
+          b64 = imgB64;
+        }
+
+        const res = await fetch(API + '/detect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: b64, conf, iou }),
+          signal: AbortSignal.timeout(20000)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+          throw new Error(err.error || 'HTTP ' + res.status);
+        }
+
+        const data = await res.json();
+        const ms = Math.round(performance.now() - t0);
+
+        // Update count
+        animCount(data.count);
+
+        // Draw boxes
+        const src = useVid ? vid : imgEl;
+        drawBoxes(data.boxes, data.w, data.h, src, useVid);
+
+        // Show ms
+        const msEl = document.getElementById('ms');
+        msEl.style.display = 'block';
+        msEl.textContent = ms + 'ms · ' + data.count + ' obj';
+
+      } catch (e) {
+        console.error(e);
+        toast('Deteksi gagal: ' + e.message, '❌');
+      }
+
+      setSpinner(false);
+    }
+
+    /* ── Draw bounding boxes on canvas ── */
+    function drawBoxes(boxes, origW, origH, src, isVid) {
+      const canvas = document.getElementById('cvs');
+      const panel = document.getElementById('rPanel');
+      canvas.width = panel.clientWidth;
+      canvas.height = panel.clientHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!boxes || boxes.length === 0) return;
+
+      // Hitung posisi gambar di dalam panel (object-fit: contain)
+      let oX = 0, oY = 0, dW, dH;
+      if (isVid) {
+        dW = canvas.width; dH = canvas.height;
+      } else {
+        const sx = canvas.width / origW, sy = canvas.height / origH;
+        const s = Math.min(sx, sy);
+        dW = origW * s; dH = origH * s;
+        oX = (canvas.width - dW) / 2;
+        oY = (canvas.height - dH) / 2;
+      }
+
+      const sx = dW / origW, sy = dH / origH;
+
+      boxes.forEach((b, idx) => {
+        const x = oX + b.x1 * sx;
+        const y = oY + b.y1 * sy;
+        const w = (b.x2 - b.x1) * sx;
+        const h = (b.y2 - b.y1) * sy;
+        const pct = b.conf;
+
+        // Warna berdasarkan confidence
+        const col = pct >= 0.7 ? '#10B981' : pct >= 0.45 ? '#3B82F6' : '#F59E0B';
+
+        // ── Bounding box ──
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 12;
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
+
+        // Semi-transparent fill
+        ctx.fillStyle = col + '22';
+        ctx.fillRect(x, y, w, h);
+
+        // Pojok highlight
+        drawCorners(ctx, x, y, w, h, col);
+
+        // ── Label ──
+        const lbl = `${b.label} ${Math.round(pct * 100)}%`;
+        ctx.font = '600 12px Inter, sans-serif';
+        const tw = ctx.measureText(lbl).width;
+        const lh = 22;
+        const lx = x;
+        const ly = y > lh + 4 ? y - lh - 2 : y + 2;
+
+        // kotak label
+        ctx.fillStyle = col;
+        roundRect(ctx, lx, ly, tw + 14, lh, 5);
+        ctx.fill();
+
+        // teks label
+        ctx.fillStyle = '#fff';
+        ctx.fillText(lbl, lx + 7, ly + 15);
+
+        // nomor urut
+        const bx = x + w - 12, by = y + 12;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Inter';
+        ctx.textAlign = 'center'; ctx.fillText(idx + 1, bx, by + 3); ctx.textAlign = 'left';
+      });
+    }
+
+    function drawCorners(ctx, x, y, w, h, col) {
+      const L = Math.min(w, h, 20);
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.shadowColor = col + '99'; ctx.shadowBlur = 6;
+      [
+        [[x, y + L], [x, y], [x + L, y]],
+        [[x + w - L, y], [x + w, y], [x + w, y + L]],
+        [[x, y + h - L], [x, y + h], [x + L, y + h]],
+        [[x + w - L, y + h], [x + w, y + h], [x + w, y + h - L]]
+      ].forEach(pts => {
+        ctx.beginPath(); ctx.moveTo(...pts[0]); ctx.lineTo(...pts[1]); ctx.lineTo(...pts[2]); ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+      ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+      ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+      ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+    }
+
+    function clearCvs() {
+      const c = document.getElementById('cvs');
+      c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    }
+
+    /* ── Count animation ── */
+    function animCount(target) {
+      const el = document.getElementById('cnt');
+      const from = parseInt(el.textContent) || 0;
+      if (from === target) { return; }
+      const sign = target > from ? 1 : -1;
+      const steps = Math.abs(target - from);
+      const delay = Math.max(16, Math.floor(250 / steps));
+      let cur = from;
+      const t = setInterval(() => { cur += sign; el.textContent = cur; if (cur === target) clearInterval(t); }, delay);
+    }
+
+    /* ── Helpers ── */
+    function updBtn() {
+      const hasImg = curMode === 'file' ? !!imgB64 : camOn;
+      document.getElementById('detBtn').disabled = !(srvReady && hasImg);
+    }
+    function setSpinner(on) {
+      document.getElementById('spin').style.display = on ? 'flex' : 'none';
+      document.getElementById('detBtn').disabled = on || !srvReady;
+    }
+    function toast(msg, icon = 'ℹ️') {
+      document.querySelector('.toast')?.remove();
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 3100);
+    }
+
+    /* ── Keyboard ── */
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.repeat) detect();
+      if (e.key === 'Escape') stopCam();
+      if (e.key === ' ' && camOn) { e.preventDefault(); capture(); }
+    });
+    window.addEventListener('resize', clearCvs);
+
+    /* ── Init ── */
+    ping();
+  </script>
+</body>
+
+</html>

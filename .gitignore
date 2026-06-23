@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# Model lama (hanya simpan yang digunakan)
+yolov8n (1).pt
+convert_to_onnx.py
+
+# Runs YOLO
+runs/
